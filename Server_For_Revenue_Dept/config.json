@@ -1,0 +1,13 @@
+{
+
+    "Ganache_Url": "http://127.0.0.1:7545",
+    "NETWORK_CHAIN_ID": 5777,
+
+    "Mongo_Db_Url": "mongodb+srv://Phong:Abc123@phonglele.vnaur.mongodb.net/?retryWrites=true&w=majority&appName=Phonglele",
+
+    "Secret_Key": "0x4e33c02cd0ae2a320076b5cb1831750ec0c9ac80bc88b20ab2097896a221cfdf",
+
+    "Address_Used_To_Deploy_Contract": "0xE7B92c6001791E9df9b9E31bAe82d64A04FC6D09",
+    
+    "Admin_Password": "12345678"
+}

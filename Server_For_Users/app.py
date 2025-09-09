@@ -1,0 +1,112 @@
+from flask import Flask, jsonify, render_template, request, Response, redirect
+from pymongo import MongoClient, errors
+import gridfs
+from web3 import Web3, HTTPProvider
+import json
+import os
+
+# blockchain Network ID
+NETWORK_CHAIN_ID = "5777"
+
+# ✅ Connect to MongoDB Atlas
+client = MongoClient("mongodb+srv://Phong:Abc123@phonglele.vnaur.mongodb.net/?retryWrites=true&w=majority&appName=Phonglele")
+
+# connect to database
+LandRegistryDB = client.LandRegistry
+
+# connect to file System
+fs = gridfs.GridFS(LandRegistryDB)
+
+# connect to collection
+propertyDocsTable = LandRegistryDB.Property_Docs
+
+app = Flask(
+    __name__,   
+    static_url_path='', 
+    static_folder='web/static',
+    template_folder='web/templates'
+)
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/register')
+def register():
+    return render_template('register.html')
+
+@app.route('/dashboard')
+def dashboard():
+    return render_template('dashboard.html', add_property=True)
+
+@app.route('/uploadPropertyDocs', methods=['POST'])
+def upload():
+    registraionDocs = request.files['propertyDocs']
+    owner = request.form['owner']
+    propertyId = request.form['propertyId']
+    try:
+        file_id = fs.put(registraionDocs, filename=f"{owner}_{propertyId}.pdf")
+        rowId = propertyDocsTable.insert_one({
+            "Owner": owner,
+            "Property_Id": propertyId,
+            f"{owner}_{propertyId}.pdf": file_id
+        }).inserted_id
+    except errors.PyMongoError as e:
+        return jsonify({'status': 'Failed Uploading Files', 'fileId': str(0)})
+    else:
+        return jsonify({'status': 'success', 'fileId': str(file_id)})
+
+@app.route('/propertiesDocs/pdf/<propertyId>')
+def get_pdf(propertyId):
+    try:
+        propertyDetails = propertyDocsTable.find({"Property_Id": f"{propertyId}"})[0]
+        fileName = f"{propertyDetails['Owner']}_{propertyDetails['Property_Id']}.pdf"
+        file = fs.get(propertyDetails[fileName])
+        response = Response(file, content_type='application/pdf')
+        response.headers['Content-Disposition'] = f'inline; filename="{file.filename}"'
+        return response
+    except IndexError:
+        return jsonify({"status": 0, "Reason": "No Property Matched With Id"})
+    except Exception as e:
+        return jsonify({"status": 0, "Reason": str(e)})
+
+@app.route('/fetchContractDetails')
+def fetchContractDetails():
+    usersContract = json.loads(open(os.getcwd() + "/../Smart_contracts/build/contracts/Users.json").read())
+    landRegistryContract = json.loads(open(os.getcwd() + "/../Smart_contracts/build/contracts/LandRegistry.json").read())
+    transferOwnerShip = json.loads(open(os.getcwd() + "/../Smart_contracts/build/contracts/TransferOwnerShip.json").read())
+
+    response = {
+        "Users": {
+            "address": usersContract["networks"][NETWORK_CHAIN_ID]["address"],
+            "abi": usersContract["abi"]
+        },
+        "LandRegistry": {
+            "address": landRegistryContract["networks"][NETWORK_CHAIN_ID]["address"],
+            "abi": landRegistryContract["abi"]
+        },
+        "TransferOwnership": {
+            "address": transferOwnerShip["networks"][NETWORK_CHAIN_ID]["address"],
+            "abi": transferOwnerShip["abi"]
+        }
+    }
+    return response
+
+@app.route('/logout')
+def logout():
+    return redirect('/')
+
+@app.route('/availableToBuy')
+def availableToBuy():
+    return render_template('availableToBuy.html')
+
+@app.route('/MySales')
+def MySales():
+    return render_template('mySales.html')
+
+@app.route('/myRequestedSales')
+def myRequestedSales():
+    return render_template('myRequestedSales.html')
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0')
